@@ -36,11 +36,15 @@ export function useTodoLists(): UseTodoListsResult {
   const [status, setStatus] = useState<TodoListsStatus>('loading');
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  // Incremented whenever a mutation applies its result so in-flight refreshes
+  // cannot overwrite newer data.
+  const mutationSeqRef = useRef(0);
 
   const refresh = useCallback(async (): Promise<void> => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    const refreshSeq = mutationSeqRef.current;
 
     setStatus('loading');
     setError(null);
@@ -48,10 +52,18 @@ export function useTodoLists(): UseTodoListsResult {
     try {
       const data = await listLists(controller.signal);
       if (controller.signal.aborted) return;
-      setLists(sortById(data));
+      if (mutationSeqRef.current !== refreshSeq) {
+        setStatus('ready');
+        return;
+      }
+      setLists(sortById(Array.isArray(data) ? data : []));
       setStatus('ready');
     } catch (err) {
       if (controller.signal.aborted) return;
+      if (mutationSeqRef.current !== refreshSeq) {
+        setStatus('ready');
+        return;
+      }
       setError(toMessage(err));
       setStatus('error');
     }
@@ -59,6 +71,7 @@ export function useTodoLists(): UseTodoListsResult {
 
   const createList = useCallback(async (name: string): Promise<void> => {
     const created = await createListRequest(name);
+    mutationSeqRef.current += 1;
     setLists((previous) => sortById([...previous, created]));
     setSelectedListId(created.id);
   }, []);
@@ -66,6 +79,7 @@ export function useTodoLists(): UseTodoListsResult {
   const renameList = useCallback(
     async (id: number, name: string): Promise<void> => {
       const updated = await updateListRequest(id, name);
+      mutationSeqRef.current += 1;
       setLists((previous) =>
         sortById(
           previous.map((list) => (list.id === updated.id ? updated : list)),
@@ -77,6 +91,7 @@ export function useTodoLists(): UseTodoListsResult {
 
   const removeList = useCallback(async (id: number): Promise<void> => {
     await deleteListRequest(id);
+    mutationSeqRef.current += 1;
     setLists((previous) => previous.filter((list) => list.id !== id));
   }, []);
 

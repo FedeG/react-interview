@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ApiError } from '../api/types';
 import type {
   CompleteAllResponse,
   CreateItemInput,
@@ -109,7 +110,11 @@ export function TodoListPanel({
       setNotice('Completion queued. Press Refresh to see the result.');
     } catch (err) {
       setCompleteError(
-        err instanceof Error ? err.message : 'Failed to complete items',
+        err instanceof ApiError && err.status === 409
+          ? 'Nothing to complete: there are no pending items or a completion job is already running.'
+          : err instanceof Error
+            ? err.message
+            : 'Failed to complete items',
       );
     } finally {
       setIsCompleting(false);
@@ -311,7 +316,7 @@ export function TodoListPanel({
               <ItemRow
                 key={item.id}
                 item={item}
-                isBusy={busyItemId === item.id}
+                isBusy={busyItemId !== null}
                 onToggle={(target) => void handleToggle(target)}
                 onEdit={setItemToEdit}
                 onDelete={setItemToDelete}

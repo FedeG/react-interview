@@ -50,6 +50,21 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
 
   const activeListIdRef = useRef(listId);
   const abortRef = useRef<AbortController | null>(null);
+  // Incremented whenever a mutation applies its result so in-flight refreshes
+  // cannot overwrite newer data.
+  const mutationSeqRef = useRef(0);
+
+  // Reset derived state during render: when the list changes, the previous
+  // list's items must never be exposed, not even for a single frame.
+  const [ownerListId, setOwnerListId] = useState(listId);
+  if (ownerListId !== listId) {
+    setOwnerListId(listId);
+    activeListIdRef.current = listId;
+    setItems([]);
+    setStatus(listId === null ? 'ready' : 'loading');
+    setError(null);
+    setIsRefreshing(false);
+  }
 
   const refresh = useCallback(
     async (options: RefreshOptions = {}): Promise<void> => {
@@ -67,6 +82,7 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
+      const refreshSeq = mutationSeqRef.current;
 
       if (options.background === true) {
         setIsRefreshing(true);
@@ -85,7 +101,11 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
         ) {
           return;
         }
-        setItems(data);
+        if (mutationSeqRef.current !== refreshSeq) {
+          setIsRefreshing(false);
+          return;
+        }
+        setItems(sortById(Array.isArray(data) ? data : []));
         setStatus('ready');
         setError(null);
         setIsRefreshing(false);
@@ -94,6 +114,10 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
           controller.signal.aborted ||
           activeListIdRef.current !== targetId
         ) {
+          return;
+        }
+        if (mutationSeqRef.current !== refreshSeq) {
+          setIsRefreshing(false);
           return;
         }
         setError(toMessage(err));
@@ -118,9 +142,12 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
       const created = await createItemRequest(listId, input);
       if (activeListIdRef.current !== listId) return created;
 
+      mutationSeqRef.current += 1;
       setItems((prev) =>
         sortById([...prev.filter((entry) => entry.id !== created.id), created]),
       );
+      setStatus('ready');
+      setError(null);
       return created;
     },
     [listId],
@@ -133,6 +160,7 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
       const updated = await updateItemRequest(listId, itemId, input);
       if (activeListIdRef.current !== listId) return;
 
+      mutationSeqRef.current += 1;
       setItems((prev) => {
         const exists = prev.some((entry) => entry.id === updated.id);
         const next = exists
@@ -140,6 +168,8 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
           : [...prev, updated];
         return sortById(next);
       });
+      setStatus('ready');
+      setError(null);
     },
     [listId],
   );
@@ -162,7 +192,10 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
       await deleteItemRequest(listId, itemId);
       if (activeListIdRef.current !== listId) return;
 
+      mutationSeqRef.current += 1;
       setItems((prev) => prev.filter((entry) => entry.id !== itemId));
+      setStatus('ready');
+      setError(null);
     },
     [listId],
   );
