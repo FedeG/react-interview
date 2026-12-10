@@ -1,6 +1,8 @@
 import { AppHeader } from './components/AppHeader';
 import { Sidebar } from './components/Sidebar';
+import { TodoListPanel } from './components/TodoListPanel';
 import { useTheme } from './hooks/useTheme';
+import { useTodoItems } from './hooks/useTodoItems';
 import { useTodoLists } from './hooks/useTodoLists';
 
 function App() {
@@ -15,6 +17,14 @@ function App() {
     createList,
     selectList,
   } = useTodoLists();
+  const {
+    items,
+    status: itemsStatus,
+    error: itemsError,
+    isRefreshing,
+    refresh: refreshItems,
+    completeAll,
+  } = useTodoItems(selectedList?.id ?? null);
 
   return (
     <div className="flex min-h-screen flex-col bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
@@ -33,7 +43,15 @@ function App() {
         </aside>
         <main className="min-w-0 p-4 md:p-6">
           {selectedList !== null ? (
-            <h2 className="text-lg font-semibold">{selectedList.name}</h2>
+            <TodoListPanel
+              list={selectedList}
+              items={items}
+              status={itemsStatus}
+              error={itemsError}
+              isRefreshing={isRefreshing}
+              onRefresh={refreshItems}
+              onCompleteAll={completeAll}
+            />
           ) : (
             <p className="text-sm text-neutral-500 dark:text-neutral-400">
               Select a list to view its items.
