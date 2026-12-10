@@ -4,6 +4,7 @@ interface ItemRowProps {
   item: TodoItem;
   isBusy: boolean;
   onToggle: (item: TodoItem) => void;
+  onEdit: (item: TodoItem) => void;
   onDelete: (item: TodoItem) => void;
 }
 
@@ -50,7 +51,13 @@ function DeleteIcon() {
   );
 }
 
-export function ItemRow({ item, isBusy, onToggle, onDelete }: ItemRowProps) {
+export function ItemRow({
+  item,
+  isBusy,
+  onToggle,
+  onEdit,
+  onDelete,
+}: ItemRowProps) {
   const badge = item.isCompleted
     ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
     : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300';
@@ -97,8 +104,8 @@ export function ItemRow({ item, isBusy, onToggle, onDelete }: ItemRowProps) {
         <button
           type="button"
           aria-label={`Edit ${item.name}`}
-          title="Coming in the next step"
-          disabled
+          onClick={() => onEdit(item)}
+          disabled={isBusy}
           className={iconButton}
         >
           <EditIcon />

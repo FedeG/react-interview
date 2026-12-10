@@ -2,11 +2,14 @@ import { useState } from 'react';
 import type {
   CompleteAllResponse,
   CreateItemInput,
+  ReplaceItemInput,
   TodoItem,
   TodoList,
 } from '../api/types';
 import type { RefreshOptions, TodoItemsStatus } from '../hooks/useTodoItems';
 import { ConfirmDialog } from './ConfirmDialog';
+import { EditItemDialog } from './EditItemDialog';
+import { EditListDialog } from './EditListDialog';
 import { ItemForm } from './ItemForm';
 import { ItemRow } from './ItemRow';
 import { Spinner } from './Spinner';
@@ -20,8 +23,11 @@ interface TodoListPanelProps {
   onRefresh: (options?: RefreshOptions) => Promise<void>;
   onCompleteAll: () => Promise<CompleteAllResponse>;
   onAddItem: (input: CreateItemInput) => Promise<TodoItem>;
+  onUpdateItem: (itemId: number, input: ReplaceItemInput) => Promise<void>;
   onToggleItem: (item: TodoItem) => Promise<void>;
   onDeleteItem: (itemId: number) => Promise<void>;
+  onRenameList: (id: number, name: string) => Promise<void>;
+  onDeleteList: (id: number) => Promise<void>;
 }
 
 const focusRing =
@@ -57,8 +63,11 @@ export function TodoListPanel({
   onRefresh,
   onCompleteAll,
   onAddItem,
+  onUpdateItem,
   onToggleItem,
   onDeleteItem,
+  onRenameList,
+  onDeleteList,
 }: TodoListPanelProps) {
   const [isCompleting, setIsCompleting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -67,6 +76,10 @@ export function TodoListPanel({
   const [actionError, setActionError] = useState<string | null>(null);
   const [itemToDelete, setItemToDelete] = useState<TodoItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isEditListOpen, setIsEditListOpen] = useState(false);
+  const [isDeleteListOpen, setIsDeleteListOpen] = useState(false);
+  const [isDeletingList, setIsDeletingList] = useState(false);
+  const [itemToEdit, setItemToEdit] = useState<TodoItem | null>(null);
 
   const pending = items.filter((item) => !item.isCompleted).length;
   const total = items.length;
@@ -133,6 +146,41 @@ export function TodoListPanel({
     }
   };
 
+  const handleRenameList = async (name: string): Promise<void> => {
+    await onRenameList(list.id, name);
+    setIsEditListOpen(false);
+    setActionError(null);
+  };
+
+  const handleConfirmDeleteList = async () => {
+    setIsDeletingList(true);
+    setActionError(null);
+    try {
+      await onDeleteList(list.id);
+      setIsDeleteListOpen(false);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Failed to delete list',
+      );
+      setIsDeleteListOpen(false);
+    } finally {
+      setIsDeletingList(false);
+    }
+  };
+
+  const handleEditItem = async (input: ReplaceItemInput): Promise<void> => {
+    if (itemToEdit === null) return;
+
+    const target = itemToEdit;
+    setBusyItemId(target.id);
+    try {
+      await onUpdateItem(target.id, input);
+      setItemToEdit(null);
+    } finally {
+      setBusyItemId(null);
+    }
+  };
+
   return (
     <section className="space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -167,16 +215,20 @@ export function TodoListPanel({
           </button>
           <button
             type="button"
-            disabled
-            title="Coming in the next step"
+            onClick={() => {
+              setActionError(null);
+              setIsEditListOpen(true);
+            }}
             className={secondaryButton}
           >
             Edit List
           </button>
           <button
             type="button"
-            disabled
-            title="Coming in the next step"
+            onClick={() => {
+              setActionError(null);
+              setIsDeleteListOpen(true);
+            }}
             className={secondaryButton}
           >
             Delete List
@@ -234,6 +286,7 @@ export function TodoListPanel({
                 item={item}
                 isBusy={busyItemId === item.id}
                 onToggle={(target) => void handleToggle(target)}
+                onEdit={setItemToEdit}
                 onDelete={setItemToDelete}
               />
             ))}
@@ -256,6 +309,33 @@ export function TodoListPanel({
           if (!isDeleting) setItemToDelete(null);
         }}
         isConfirming={isDeleting}
+      />
+
+      <EditListDialog
+        open={isEditListOpen}
+        list={list}
+        onSubmit={handleRenameList}
+        onClose={() => setIsEditListOpen(false)}
+      />
+
+      <EditItemDialog
+        open={itemToEdit !== null}
+        item={itemToEdit}
+        onSubmit={handleEditItem}
+        onClose={() => setItemToEdit(null)}
+      />
+
+      <ConfirmDialog
+        open={isDeleteListOpen}
+        title="Delete list?"
+        message={`"${list.name}" and all of its items will be permanently deleted.`}
+        confirmLabel={isDeletingList ? 'Deleting…' : 'Delete'}
+        cancelLabel="Cancel"
+        onConfirm={() => void handleConfirmDeleteList()}
+        onCancel={() => {
+          if (!isDeletingList) setIsDeleteListOpen(false);
+        }}
+        isConfirming={isDeletingList}
       />
     </section>
   );

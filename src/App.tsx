@@ -15,6 +15,8 @@ function App() {
     error,
     refresh,
     createList,
+    renameList,
+    removeList,
     selectList,
   } = useTodoLists();
   const {
@@ -25,6 +27,7 @@ function App() {
     refresh: refreshItems,
     completeAll,
     addItem,
+    updateItem,
     toggleItem,
     removeItem,
   } = useTodoItems(selectedList?.id ?? null);
@@ -55,8 +58,11 @@ function App() {
               onRefresh={refreshItems}
               onCompleteAll={completeAll}
               onAddItem={addItem}
+              onUpdateItem={updateItem}
               onToggleItem={toggleItem}
               onDeleteItem={removeItem}
+              onRenameList={renameList}
+              onDeleteList={removeList}
             />
           ) : (
             <p className="text-sm text-neutral-500 dark:text-neutral-400">

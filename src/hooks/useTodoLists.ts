@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createList as createListRequest, listLists } from '../api/client';
+import {
+  createList as createListRequest,
+  deleteList as deleteListRequest,
+  listLists,
+  updateList as updateListRequest,
+} from '../api/client';
 import type { TodoList } from '../api/types';
 
 export type TodoListsStatus = 'loading' | 'error' | 'ready';
@@ -12,6 +17,8 @@ export interface UseTodoListsResult {
   error: string | null;
   refresh: () => Promise<void>;
   createList: (name: string) => Promise<void>;
+  renameList: (id: number, name: string) => Promise<void>;
+  removeList: (id: number) => Promise<void>;
   selectList: (id: number) => void;
 }
 
@@ -56,6 +63,23 @@ export function useTodoLists(): UseTodoListsResult {
     setSelectedListId(created.id);
   }, []);
 
+  const renameList = useCallback(
+    async (id: number, name: string): Promise<void> => {
+      const updated = await updateListRequest(id, name);
+      setLists((previous) =>
+        sortById(
+          previous.map((list) => (list.id === updated.id ? updated : list)),
+        ),
+      );
+    },
+    [],
+  );
+
+  const removeList = useCallback(async (id: number): Promise<void> => {
+    await deleteListRequest(id);
+    setLists((previous) => previous.filter((list) => list.id !== id));
+  }, []);
+
   const selectList = useCallback((id: number): void => {
     setSelectedListId(id);
   }, []);
@@ -90,6 +114,8 @@ export function useTodoLists(): UseTodoListsResult {
     error,
     refresh,
     createList,
+    renameList,
+    removeList,
     selectList,
   };
 }

@@ -9,6 +9,7 @@ import {
 import type {
   CompleteAllResponse,
   CreateItemInput,
+  ReplaceItemInput,
   TodoItem,
 } from '../api/types';
 
@@ -26,6 +27,7 @@ export interface UseTodoItemsResult {
   refresh: (options?: RefreshOptions) => Promise<void>;
   completeAll: () => Promise<CompleteAllResponse>;
   addItem: (input: CreateItemInput) => Promise<TodoItem>;
+  updateItem: (itemId: number, input: ReplaceItemInput) => Promise<void>;
   toggleItem: (item: TodoItem) => Promise<void>;
   removeItem: (itemId: number) => Promise<void>;
 }
@@ -124,15 +126,11 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
     [listId],
   );
 
-  const toggleItem = useCallback(
-    async (item: TodoItem): Promise<void> => {
+  const updateItem = useCallback(
+    async (itemId: number, input: ReplaceItemInput): Promise<void> => {
       if (listId === null) throw new Error('No list selected');
 
-      const updated = await updateItemRequest(listId, item.id, {
-        name: item.name,
-        description: item.description,
-        isCompleted: !item.isCompleted,
-      });
+      const updated = await updateItemRequest(listId, itemId, input);
       if (activeListIdRef.current !== listId) return;
 
       setItems((prev) => {
@@ -144,6 +142,17 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
       });
     },
     [listId],
+  );
+
+  const toggleItem = useCallback(
+    async (item: TodoItem): Promise<void> => {
+      await updateItem(item.id, {
+        name: item.name,
+        description: item.description,
+        isCompleted: !item.isCompleted,
+      });
+    },
+    [updateItem],
   );
 
   const removeItem = useCallback(
@@ -175,6 +184,7 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
     refresh,
     completeAll,
     addItem,
+    updateItem,
     toggleItem,
     removeItem,
   };
