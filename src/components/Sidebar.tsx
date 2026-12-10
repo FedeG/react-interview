@@ -46,6 +46,7 @@ export function Sidebar({
   const hasLists = lists.length > 0;
   const isLoading = status === 'loading' && !hasLists;
   const hasLoadError = status === 'error' && !hasLists;
+  const hasStaleError = status === 'error' && hasLists;
 
   const closeCreateForm = () => {
     setIsCreating(false);
@@ -92,6 +93,24 @@ export function Sidebar({
           className={inputClasses}
         />
       </div>
+
+      {hasStaleError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+        >
+          <span className="min-w-0 break-words">
+            {error ?? 'Failed to refresh lists'}
+          </span>
+          <button
+            type="button"
+            onClick={onRefresh}
+            className={`shrink-0 rounded-md border border-red-300 px-2 py-0.5 font-medium text-red-700 transition-colors hover:bg-red-100 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-900/40 ${focusRing}`}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {isLoading ? (

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   CompleteAllResponse,
   CreateItemInput,
@@ -84,10 +84,16 @@ export function TodoListPanel({
   const pending = items.filter((item) => !item.isCompleted).length;
   const total = items.length;
 
+  useEffect(() => {
+    setNotice(null);
+    setCompleteError(null);
+    setActionError(null);
+  }, [list.id]);
+
   const handleAddItem = async (input: CreateItemInput): Promise<TodoItem> => {
-    const created = await onAddItem(input);
     setActionError(null);
     setNotice(null);
+    const created = await onAddItem(input);
     return created;
   };
 
@@ -95,6 +101,7 @@ export function TodoListPanel({
     if (isCompleting || pending === 0) return;
 
     setIsCompleting(true);
+    setActionError(null);
     setNotice(null);
     setCompleteError(null);
     try {
@@ -147,9 +154,9 @@ export function TodoListPanel({
   };
 
   const handleRenameList = async (name: string): Promise<void> => {
+    setActionError(null);
     await onRenameList(list.id, name);
     setIsEditListOpen(false);
-    setActionError(null);
   };
 
   const handleConfirmDeleteList = async () => {
@@ -172,6 +179,7 @@ export function TodoListPanel({
     if (itemToEdit === null) return;
 
     const target = itemToEdit;
+    setActionError(null);
     setBusyItemId(target.id);
     try {
       await onUpdateItem(target.id, input);
@@ -257,10 +265,29 @@ export function TodoListPanel({
         </p>
       )}
 
+      {status === 'error' && items.length > 0 && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+        >
+          <span className="min-w-0 break-words">
+            {error ?? 'Failed to refresh items'}
+          </span>
+          <button
+            type="button"
+            disabled={isRefreshing}
+            onClick={() => void onRefresh({ background: true })}
+            className={`shrink-0 rounded-md border border-red-300 px-2 py-0.5 font-medium text-red-700 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-900/40 ${focusRing}`}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       <div className="min-h-40 border-t border-neutral-200 pt-4 dark:border-neutral-800">
         {status === 'loading' ? (
           <Spinner label="Loading items…" />
-        ) : status === 'error' ? (
+        ) : status === 'error' && items.length === 0 ? (
           <div role="alert" className="space-y-2">
             <p className="text-sm text-red-600 dark:text-red-400">
               {error ?? 'Failed to load items'}

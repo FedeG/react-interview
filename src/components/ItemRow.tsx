@@ -92,7 +92,7 @@ export function ItemRow({
           </div>
           {item.description !== '' && (
             <p
-              className="line-clamp-2 text-sm text-neutral-500 dark:text-neutral-400"
+              className="line-clamp-2 break-words text-sm text-neutral-500 dark:text-neutral-400"
               title={item.description}
             >
               {item.description}
