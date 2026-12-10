@@ -4,7 +4,23 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Vite + React + TS</title>
+    <title>FedeG Interview</title>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var theme = 'system';
+        try {
+          var stored = localStorage.getItem('fede-theme');
+          if (stored === 'light' || stored === 'dark') theme = stored;
+        } catch (error) {
+          theme = 'system';
+        }
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolved = theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme;
+        root.classList.toggle('dark', resolved === 'dark');
+        root.style.colorScheme = resolved;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
