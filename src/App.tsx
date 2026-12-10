@@ -24,6 +24,7 @@ function App() {
     isRefreshing,
     refresh: refreshItems,
     completeAll,
+    addItem,
     toggleItem,
     removeItem,
   } = useTodoItems(selectedList?.id ?? null);
@@ -53,6 +54,7 @@ function App() {
               isRefreshing={isRefreshing}
               onRefresh={refreshItems}
               onCompleteAll={completeAll}
+              onAddItem={addItem}
               onToggleItem={toggleItem}
               onDeleteItem={removeItem}
             />

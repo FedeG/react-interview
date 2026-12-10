@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   completeAll as completeAllRequest,
+  createItem as createItemRequest,
   deleteItem as deleteItemRequest,
   listItems,
   updateItem as updateItemRequest,
 } from '../api/client';
-import type { CompleteAllResponse, TodoItem } from '../api/types';
+import type {
+  CompleteAllResponse,
+  CreateItemInput,
+  TodoItem,
+} from '../api/types';
 
 export type TodoItemsStatus = 'loading' | 'error' | 'ready';
 
@@ -20,6 +25,7 @@ export interface UseTodoItemsResult {
   isRefreshing: boolean;
   refresh: (options?: RefreshOptions) => Promise<void>;
   completeAll: () => Promise<CompleteAllResponse>;
+  addItem: (input: CreateItemInput) => Promise<TodoItem>;
   toggleItem: (item: TodoItem) => Promise<void>;
   removeItem: (itemId: number) => Promise<void>;
 }
@@ -103,6 +109,21 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
     return completeAllRequest(listId);
   }, [listId]);
 
+  const addItem = useCallback(
+    async (input: CreateItemInput): Promise<TodoItem> => {
+      if (listId === null) throw new Error('No list selected');
+
+      const created = await createItemRequest(listId, input);
+      if (activeListIdRef.current !== listId) return created;
+
+      setItems((prev) =>
+        sortById([...prev.filter((entry) => entry.id !== created.id), created]),
+      );
+      return created;
+    },
+    [listId],
+  );
+
   const toggleItem = useCallback(
     async (item: TodoItem): Promise<void> => {
       if (listId === null) throw new Error('No list selected');
@@ -153,6 +174,7 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
     isRefreshing,
     refresh,
     completeAll,
+    addItem,
     toggleItem,
     removeItem,
   };

@@ -1,7 +1,13 @@
 import { useState } from 'react';
-import type { CompleteAllResponse, TodoItem, TodoList } from '../api/types';
+import type {
+  CompleteAllResponse,
+  CreateItemInput,
+  TodoItem,
+  TodoList,
+} from '../api/types';
 import type { RefreshOptions, TodoItemsStatus } from '../hooks/useTodoItems';
 import { ConfirmDialog } from './ConfirmDialog';
+import { ItemForm } from './ItemForm';
 import { ItemRow } from './ItemRow';
 import { Spinner } from './Spinner';
 
@@ -13,6 +19,7 @@ interface TodoListPanelProps {
   isRefreshing: boolean;
   onRefresh: (options?: RefreshOptions) => Promise<void>;
   onCompleteAll: () => Promise<CompleteAllResponse>;
+  onAddItem: (input: CreateItemInput) => Promise<TodoItem>;
   onToggleItem: (item: TodoItem) => Promise<void>;
   onDeleteItem: (itemId: number) => Promise<void>;
 }
@@ -49,6 +56,7 @@ export function TodoListPanel({
   isRefreshing,
   onRefresh,
   onCompleteAll,
+  onAddItem,
   onToggleItem,
   onDeleteItem,
 }: TodoListPanelProps) {
@@ -62,6 +70,13 @@ export function TodoListPanel({
 
   const pending = items.filter((item) => !item.isCompleted).length;
   const total = items.length;
+
+  const handleAddItem = async (input: CreateItemInput): Promise<TodoItem> => {
+    const created = await onAddItem(input);
+    setActionError(null);
+    setNotice(null);
+    return created;
+  };
 
   const handleCompleteAll = async () => {
     if (isCompleting || pending === 0) return;
@@ -168,6 +183,8 @@ export function TodoListPanel({
           </button>
         </div>
       </header>
+
+      <ItemForm onAddItem={handleAddItem} />
 
       {notice !== null && (
         <p
