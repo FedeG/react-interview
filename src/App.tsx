@@ -24,6 +24,8 @@ function App() {
     isRefreshing,
     refresh: refreshItems,
     completeAll,
+    toggleItem,
+    removeItem,
   } = useTodoItems(selectedList?.id ?? null);
 
   return (
@@ -51,6 +53,8 @@ function App() {
               isRefreshing={isRefreshing}
               onRefresh={refreshItems}
               onCompleteAll={completeAll}
+              onToggleItem={toggleItem}
+              onDeleteItem={removeItem}
             />
           ) : (
             <p className="text-sm text-neutral-500 dark:text-neutral-400">

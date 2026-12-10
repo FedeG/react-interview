@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { CompleteAllResponse, TodoItem, TodoList } from '../api/types';
 import type { RefreshOptions, TodoItemsStatus } from '../hooks/useTodoItems';
+import { ConfirmDialog } from './ConfirmDialog';
+import { ItemRow } from './ItemRow';
 import { Spinner } from './Spinner';
 
 interface TodoListPanelProps {
@@ -11,6 +13,8 @@ interface TodoListPanelProps {
   isRefreshing: boolean;
   onRefresh: (options?: RefreshOptions) => Promise<void>;
   onCompleteAll: () => Promise<CompleteAllResponse>;
+  onToggleItem: (item: TodoItem) => Promise<void>;
+  onDeleteItem: (itemId: number) => Promise<void>;
 }
 
 const focusRing =
@@ -45,10 +49,16 @@ export function TodoListPanel({
   isRefreshing,
   onRefresh,
   onCompleteAll,
+  onToggleItem,
+  onDeleteItem,
 }: TodoListPanelProps) {
   const [isCompleting, setIsCompleting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [completeError, setCompleteError] = useState<string | null>(null);
+  const [busyItemId, setBusyItemId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [itemToDelete, setItemToDelete] = useState<TodoItem | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const pending = items.filter((item) => !item.isCompleted).length;
   const total = items.length;
@@ -68,6 +78,43 @@ export function TodoListPanel({
       );
     } finally {
       setIsCompleting(false);
+    }
+  };
+
+  const handleToggle = async (item: TodoItem) => {
+    if (busyItemId !== null) return;
+
+    setActionError(null);
+    setBusyItemId(item.id);
+    try {
+      await onToggleItem(item);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Failed to update item',
+      );
+    } finally {
+      setBusyItemId(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (itemToDelete === null) return;
+
+    const target = itemToDelete;
+    setIsDeleting(true);
+    setActionError(null);
+    setBusyItemId(target.id);
+    try {
+      await onDeleteItem(target.id);
+      setItemToDelete(null);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Failed to delete item',
+      );
+      setItemToDelete(null);
+    } finally {
+      setIsDeleting(false);
+      setBusyItemId(null);
     }
   };
 
@@ -135,6 +182,11 @@ export function TodoListPanel({
           {completeError}
         </p>
       )}
+      {actionError !== null && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {actionError}
+        </p>
+      )}
 
       <div className="min-h-40 border-t border-neutral-200 pt-4 dark:border-neutral-800">
         {status === 'loading' ? (
@@ -158,11 +210,36 @@ export function TodoListPanel({
             No items yet
           </p>
         ) : (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            Items will be listed here.
-          </p>
+          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+            {items.map((item) => (
+              <ItemRow
+                key={item.id}
+                item={item}
+                isBusy={busyItemId === item.id}
+                onToggle={(target) => void handleToggle(target)}
+                onDelete={setItemToDelete}
+              />
+            ))}
+          </ul>
         )}
       </div>
+
+      <ConfirmDialog
+        open={itemToDelete !== null}
+        title="Delete item?"
+        message={
+          itemToDelete !== null
+            ? `"${itemToDelete.name}" will be permanently deleted.`
+            : ''
+        }
+        confirmLabel={isDeleting ? 'Deleting…' : 'Delete'}
+        cancelLabel="Cancel"
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => {
+          if (!isDeleting) setItemToDelete(null);
+        }}
+        isConfirming={isDeleting}
+      />
     </section>
   );
 }

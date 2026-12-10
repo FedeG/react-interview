@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { completeAll as completeAllRequest, listItems } from '../api/client';
+import {
+  completeAll as completeAllRequest,
+  deleteItem as deleteItemRequest,
+  listItems,
+  updateItem as updateItemRequest,
+} from '../api/client';
 import type { CompleteAllResponse, TodoItem } from '../api/types';
 
 export type TodoItemsStatus = 'loading' | 'error' | 'ready';
@@ -15,10 +20,16 @@ export interface UseTodoItemsResult {
   isRefreshing: boolean;
   refresh: (options?: RefreshOptions) => Promise<void>;
   completeAll: () => Promise<CompleteAllResponse>;
+  toggleItem: (item: TodoItem) => Promise<void>;
+  removeItem: (itemId: number) => Promise<void>;
 }
 
 function toMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Failed to load items';
+}
+
+function sortById(items: TodoItem[]): TodoItem[] {
+  return [...items].sort((a, b) => a.id - b.id);
 }
 
 export function useTodoItems(listId: number | null): UseTodoItemsResult {
@@ -92,6 +103,40 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
     return completeAllRequest(listId);
   }, [listId]);
 
+  const toggleItem = useCallback(
+    async (item: TodoItem): Promise<void> => {
+      if (listId === null) throw new Error('No list selected');
+
+      const updated = await updateItemRequest(listId, item.id, {
+        name: item.name,
+        description: item.description,
+        isCompleted: !item.isCompleted,
+      });
+      if (activeListIdRef.current !== listId) return;
+
+      setItems((prev) => {
+        const exists = prev.some((entry) => entry.id === updated.id);
+        const next = exists
+          ? prev.map((entry) => (entry.id === updated.id ? updated : entry))
+          : [...prev, updated];
+        return sortById(next);
+      });
+    },
+    [listId],
+  );
+
+  const removeItem = useCallback(
+    async (itemId: number): Promise<void> => {
+      if (listId === null) throw new Error('No list selected');
+
+      await deleteItemRequest(listId, itemId);
+      if (activeListIdRef.current !== listId) return;
+
+      setItems((prev) => prev.filter((entry) => entry.id !== itemId));
+    },
+    [listId],
+  );
+
   useEffect(() => {
     activeListIdRef.current = listId;
     void refresh();
@@ -108,5 +153,7 @@ export function useTodoItems(listId: number | null): UseTodoItemsResult {
     isRefreshing,
     refresh,
     completeAll,
+    toggleItem,
+    removeItem,
   };
 }
